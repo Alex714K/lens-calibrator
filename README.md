@@ -11,7 +11,9 @@ cargo test
 cargo run --example demo
 ```
 
-Open the generated SVGs in `target/demo/`.
+![Reference grid, known barrel distortion and correction using the noisy fit](docs/demo/grid.svg)
+
+Open the generated SVGs in `target/demo/`. Run `cargo run --example demo -- --check` to regenerate them and compare their bytes with the three illustrations in `docs/demo/`. To refresh the illustrations after an intentional change, copy the three SVGs from `target/demo/` and run the check again.
 
 | File | What it shows |
 | --- | --- |
@@ -32,6 +34,16 @@ At 960 × 640 the generator uses a cubic coefficient of −0.32 and a quintic co
 | Quintic | 0.198 | 0.336 | 0.654 |
 
 The cubic improves the median but has a larger outer P95 than registration. The quintic improves both. Its final fit estimates −0.320114 and 0.220058. On 285 **separate clean points**, the median is 0.0251 px and P95 is 0.0303 px. Only 16 of those points are in the outer region. This last check measures recovery of the known mapping without measurement noise in the control points.
+
+![Residual vectors on 285 independent points with separate outer statistics](docs/demo/residuals.svg)
+
+![Known and recovered scale, radial coefficients and translations for five scenarios](docs/demo/coefficients.svg)
+
+### Extended synthetic check
+
+Run `cargo run --release --locked --example sweep`. The example checks 108 fits across three orders, three frame sizes (800×600, 1080×1920 and 3840×2160) and seeds 0 through 11. Each fit uses 432 noisy matches and 391 disjoint clean controls. The command fails on a wrong order, failed fit or rejected control. It reports the worst per-run median, P95 and outer P95 in source pixels for each order.
+
+The Rust run recovered all 108 orders. It repeats the design of an earlier Python CLI check using a different deterministic noise stream and the library API. The two runs have different residuals. This exercise covers three fixed signals, uniform noise and periodic mismatches. It measures recovery within the assumed model family. Weak signals, correlated errors and missing coverage have separate tests in `cargo test`.
 
 ## Command line
 

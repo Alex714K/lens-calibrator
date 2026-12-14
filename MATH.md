@@ -177,6 +177,12 @@ training points. Selection on the folds makes their scores optimistic as
 estimates of future performance. For an independent check freeze the model,
 including its registration, before evaluating unused points.
 
+### Rank loss at a higher order
+
+If a requested higher order loses rank in any solve, `trial(...)?` propagates the error even when a simpler candidate passed. For example, observations on two rings can identify a cubic while leaving infinitely many quintic maps consistent with those observations. Returning the cubic as the automatic winner would hide that ambiguity. Callers with an independent reason to restrict the model can set `max_order` before fitting.
+
+A possible future opt-in fallback could return a previously validated lower order together with a mandatory warning identifying the failed order, fold and rank loss. It would qualify the comparison as incomplete and preserve errors for invalid data, arithmetic failures and rejected lower orders.
+
 ## Frozen models and experimental XML
 
 The CLI snapshot is a single whitespace-delimited line

@@ -32,9 +32,11 @@ jobs:
         run: cargo +stable clippy --locked --all-targets -- -D warnings
       - name: Build release binary
         run: cargo +stable build --locked --release
-      - name: Generate synthetic examples
+      - name: Verify model orders on 108 synthetic datasets
+        run: cargo +stable run --locked --release --example sweep
+      - name: Check documentation graphics and repeatability
         run: |
-          cargo +stable run --locked --example demo
+          cargo +stable run --locked --example demo -- --check
           sha256sum target/demo/*.svg target/demo/*.csv > target/demo.sha256
           cargo +stable run --locked --example demo
           sha256sum --check target/demo.sha256

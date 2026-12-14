@@ -256,5 +256,22 @@ fn run() -> DemoResult<()> {
 }
 
 fn main() -> DemoResult<()> {
-    run()
+    let mut args = std::env::args_os().skip(1);
+    let check = match args.next() {
+        None => false,
+        Some(flag) if flag == "--check" && args.next().is_none() => true,
+        _ => return Err("usage: demo [--check]".into()),
+    };
+    run()?;
+    if check {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        for name in ["grid.svg", "residuals.svg", "coefficients.svg"] {
+            let expected = root.join("docs/demo").join(name);
+            if fs::read(&expected)? != fs::read(root.join("target/demo").join(name))? {
+                return Err(format!("Refresh {} from target/demo", expected.display()).into());
+            }
+        }
+        println!("All three documentation SVGs match the generated files.");
+    }
+    Ok(())
 }
