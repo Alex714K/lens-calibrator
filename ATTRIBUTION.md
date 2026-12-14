@@ -27,6 +27,19 @@ The three illustrations in `docs/demo/` are byte copies of the corresponding ori
 
 The project's [Rust sweep](examples/sweep.rs) independently implements the synthetic design from its earlier 0.1.1 CLI experiment. It uses the test generator's 64-bit linear congruential sequence. A 24 × 18 training grid uses a scale of 0.933, shift of (+0.8, −1.25) px and (b, g) of (0, 0), (0.016, 0) or (−0.045, 0.028). Each source axis receives uniform noise within ±0.18 px. Every 29th pair, offset by the seed, receives an additional (+4, −4) px. A 23 × 17 grid supplies clean control points. The project chose these values as synthetic inputs. The example generates all points in memory.
 
+## Parameter validation
+
+The [protocol](docs/validation-plan.md) and [runner](examples/validation/main.rs)
+are original project work under the same dual licence. An isolated mathematical
+adviser proposed the prior and targets from the task description. The
+[generator](examples/validation/cases.rs) uses the project's 64-bit linear
+congruential recurrence, elementary transforms of uniform draws, analytic
+pixel displacements and independent grids. It generates all cases in memory.
+Temporary sources under `target/validation/` are variants of this project's
+own library. Trial logs contain synthetic results only. The study gives a
+present-day rationale for decisions within its scope. The initial reasons
+for several inherited numeric settings remain unknown.
+
 ## Integration test fixtures
 
 `cargo test` generates the integration fixtures from test source. Their inputs are synthetic coordinates and programmatically chosen model parameters.
