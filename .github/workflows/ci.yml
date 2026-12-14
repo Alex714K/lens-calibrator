@@ -1,0 +1,44 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Rust checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Check formatting
+        run: cargo +stable fmt --check
+      - name: Check all targets
+        run: cargo +stable check --locked --all-targets
+      - name: Run tests
+        run: cargo +stable test --locked --all-targets
+      - name: Run Clippy
+        run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - name: Build release binary
+        run: cargo +stable build --locked --release
+      - name: Generate synthetic examples
+        run: |
+          cargo +stable run --locked --example demo
+          sha256sum target/demo/*.svg target/demo/*.csv > target/demo.sha256
+          cargo +stable run --locked --example demo
+          sha256sum --check target/demo.sha256
+      - name: Fit and check generated CSVs
+        run: |
+          cargo +stable run --locked --release -- fit target/demo/training.csv 960x640 --save target/demo/ci.model --output target/demo/ci.xml --focal 40 --crop 1.5
+          cargo +stable run --locked --release -- check target/demo/control.csv 960x640 --model target/demo/ci.model

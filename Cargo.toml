@@ -1,0 +1,16 @@
+[package]
+name = "lens-calibrator"
+version = "0.1.1"
+edition = "2024"
+description = "Experimental radial distortion estimation from matched image points"
+publish = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
