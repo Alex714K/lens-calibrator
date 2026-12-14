@@ -88,4 +88,8 @@ The [library](src/lib.rs) defines the pixel geometry, radial mapping, and assess
 
 The experiment starts from matched coordinates and assumes a centred radial model with a global translation and uniform scale. Establish correspondences before fitting, and use independent matches with spatial coverage up to the image edges when assessing a result. The current model excludes tangential distortion, perspective, and fisheye projection. Accuracy across real lenses, focal lengths and crop modes remains unverified. XML export is experimental and should be checked independently before use in a host application.
 
-License selection and publication are pending. [ATTRIBUTION.md](ATTRIBUTION.md) records the synthetic inputs and generated assets.
+## License
+
+Copyright © 2026 Alex714K. Original Lens Calibrator materials that Alex714K has the necessary rights to distribute are available under either the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
+Third-party materials remain subject to their own terms. See [ATTRIBUTION.md](ATTRIBUTION.md) for the scope and provenance of the original assets.
