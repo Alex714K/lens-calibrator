@@ -114,6 +114,25 @@ screens. Selection and validation statistics count every match, including
 outliers, once. Quantiles interpolate linearly at zero-based sorted position
 (N − 1) p. A few large outliers can dominate P95 on small samples.
 
+### Scope of the other screening constants
+
+These are inexpensive safeguards. The [parameter study](docs/validation-plan.md)
+varies the partition and decision margins while keeping these guards fixed.
+
+| Guard | Engineering reason and limit of evidence |
+| --- | --- |
+| 32 pairs, 3 per occupied fold | 64 scalar rows for at most five unknowns before splitting. Three observations give a median with a middle value despite one extreme. Neither count guarantees rank, independent observations or balanced training sizes. |
+| 20 tiles, 2 per corner, 3 central | Require spatial spread, repeated corner observations and more than one central pair. Corner pairs can coincide. The separate two-tile outer rule limits single-patch support. No proof of minimum sample size. |
+| r < .30, r ≥ .75, reach .78, axis offset ≥ .275 | Separate small and large radial leverage. At .78 the fifth power is about .289, above .237 at the reporting boundary. The reach test adds a small buffer in at least one direction. Each corner box covers about 5% of the rectangle. Neither implies coverage to r = 1. |
+| P95 | Retain sensitivity to a minority of large errors without selecting on a single maximum in large samples. With 20 values it interpolates the largest two. A sector with only a few points has no reliable tail estimate. |
+| 16 solves, twice the median, floor 10⁻¹² | Bounded run time and reproducible weight updates, with a half-weight point and a positive divisor. At a 2000 px radius the floor corresponds to 2 × 10⁻⁹ px. No convergence certificate or comparison against a high-precision solver. |
+| QR cutoff 10⁻⁷, derivative floor 10⁻⁸ | Reject weak pivots and almost stationary radial maps. An inverse radial slope near the floor could still amplify perturbations by nearly 10⁸. Neither constant certifies conditioning. |
+
+The tests include rank loss, unstable rings, an interior fold and missing
+support. The study adds spatial masks and noisy recovery. It does not measure
+the optimum of these guards, boundary behaviour near every cutoff or
+inverse-map accuracy. Their exact historical choices remain unresolved.
+
 ## Invertibility and stability
 
 For ρ(r) = r (s + b r² + g r⁴) the radial derivative is
@@ -177,6 +196,27 @@ training points. Selection on the folds makes their scores optimistic as
 estimates of future performance. For an independent check freeze the model,
 including its registration, before evaluating unused points.
 
+### Why retain these defaults
+
+The [paired comparison and reserved control](docs/validation.md) support
+keeping this combination within the tested family. A 12×8 grid has square
+cells on a 3:2 landscape frame and averages 2–4 observations per cell on
+the study's unclustered grids. On portrait frames those cells are elongated.
+Five is the smallest group count allowing one reserved group, three
+supporting votes and one dissent. The increments ±1, ±2 and ±1 ±2 are
+nonzero modulo five, so the assignment separates every immediate neighbour
+from the centre. Overlapping training sets make the votes dependent.
+
+The two gain floors cross at .125 px, close to the .118 px median norm of
+two independent Gaussian errors of standard deviation .10 px
+(σ √(2 ln 2)). This explains their joint scale in the selection design.
+It does not identify 8% uniquely. The .01 px floor is 4% of the .25 px
+clean P95 budget. A 1 px observation and drift tolerance leaves room for
+measurement noise and the conservative drift bound. It is four times the
+clean P95 budget and cannot enforce that budget by itself. At 70%, a sector
+of seven may lose two points. At 90%, even one loss fails. The control
+found false acceptances under shear outside the assumed family.
+
 ### Rank loss at a higher order
 
 If a requested higher order loses rank in any solve, `trial(...)?` propagates the error even when a simpler candidate passed. For example, observations on two rings can identify a cubic while leaving infinitely many quintic maps consistent with those observations. Returning the cubic as the automatic winner would hide that ambiguity. Callers with an independent reason to restrict the model can set `max_order` before fitting.
@@ -209,8 +249,14 @@ disk may extend beyond the fitted region when s < 1, so the exporter
 checks the derivative again with (1, b/s³, g/s⁵). This check cannot
 predict the accuracy of extrapolation or guarantee filled borders.
 
-The prototype requires matching frame aspects, long/short ratio ≤ 10,
-crop factor in [0.05, 20] and a positive focal length below 10⁶ mm.
-These are local input limits. The record has a synthetic mount and body,
+The exporter requires matching frame aspects so its single aspect and
+change of radial units describe both rectangles without modelling another
+crop. It accepts a long/short ratio ≤ 10, crop factor in [0.05, 20] and
+a positive focal length below 10⁶ mm. These are local input limits.
+The [lens record description](https://lensfun.github.io/manual/latest/el_lens.html)
+defines field meanings, units and the aspect convention. It supplies no
+basis for attributing these numeric cutoffs to Lensfun. The limits screen
+extreme inputs, with no claim about consumer support at their endpoints.
+The record has a synthetic mount and body,
 one focal length and no automatic camera association. Keep the snapshot
 to reproduce the framing. Use an isolated database for consumer tests.
