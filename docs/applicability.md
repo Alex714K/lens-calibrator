@@ -21,7 +21,7 @@ centre replica 3 still passed with truth P95 0.215179 and peak 0.987010 px.
 This motivated adding the two fourth-degree terms per component from the
 first variation of the quintic. The resulting diagnostic removed all 61,
 with no other change in decisions. This case is now a development regression
-test. To reproduce the first projection, zero the final two basis entries
+test. To reproduce the first projection, omit all basis entries after the sixth
 and solve only the leading six columns with the RHS in column six.
 
 **Initial choice** at 8d3d852, superseded below before control. Use all eight terms per axis, zero start,

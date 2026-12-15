@@ -1,5 +1,9 @@
 # Independent synthetic parameter validation
 
+These historical results and reproduction commands describe version 0.1.1
+at 6955120. Run them on that revision to reproduce the original screen.
+See [study II](applicability.md) for the paired 0.1.2 regression.
+
 ## Selection decision before final trials
 
 [Protocol](validation-plan.md) frozen in 16ebc25. [Generator](../examples/validation/cases.rs)
