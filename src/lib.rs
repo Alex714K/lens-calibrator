@@ -201,6 +201,12 @@ impl Assessment {
     pub fn validate(self, min_consensus: f64) -> Result<(), Error> {
         self.validate_support(min_consensus)?;
         let field = self.field.ok_or(Error::Inconclusive)?;
+        if !field.p95_px.is_finite() || !field.peak_px.is_finite() {
+            return Err(Error::NonFinite);
+        }
+        if field.p95_px < 0.0 || field.peak_px < field.p95_px {
+            return Err(Error::BadOptions);
+        }
         if field.p95_px > 0.25 || field.peak_px > 0.50 {
             return Err(Error::ModelMismatch(field));
         }
@@ -268,7 +274,7 @@ impl fmt::Display for Error {
             Self::Inconclusive => "inconclusive: insufficient independent support for the residual field",
             Self::ModelMismatch(field) => return write!(f, "not applicable: systematic residual P95 {:.6} px (limit 0.25), peak {:.6} px (limit 0.50)", field.p95_px, field.peak_px),
             Self::BadGeometry => "both axes must be at least two pixels",
-            Self::BadOptions => "invalid error threshold, gain or consensus fraction",
+            Self::BadOptions => "invalid error threshold, gain, consensus fraction or residual field",
             Self::BadPoint => "point is non-finite or outside the declared pixel-centre grid",
             Self::Insufficient => "insufficient matches or independent spatial folds",
             Self::Coverage => "insufficient central, corner, peripheral sector or tile support",

@@ -405,3 +405,53 @@ fn peripheral_diagnostics_reveal_local_mismatches() -> Result<(), Error> {
     assert!(outer.count < a.errors.count && outer.p95_px > 1.5 && a.errors.median_px < 0.1);
     Ok(())
 }
+
+#[test]
+fn manually_constructed_assessment_rejects_invalid_field_metrics() {
+    use lens_calibrator::{Assessment, Coverage, ResidualField, Residuals};
+
+    let errors = Residuals {
+        median_px: 0.0,
+        p95_px: 0.0,
+        count: 32,
+        inliers: 32,
+    };
+    let assessment = Assessment {
+        field: None,
+        errors,
+        periphery: Some(errors),
+        sectors: [Some(errors); 4],
+        coverage: Coverage {
+            tiles: 24,
+            corners: [2; 4],
+            sector_tiles: [2; 4],
+            max_radius: 0.9,
+            central: 4,
+        },
+    };
+
+    assert_eq!(assessment.validate(0.7), Err(Error::Inconclusive));
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for (p95_px, peak_px) in [(value, 0.1), (0.1, value)] {
+            let a = Assessment {
+                field: Some(ResidualField { p95_px, peak_px }),
+                ..assessment
+            };
+            assert_eq!(a.validate(0.7), Err(Error::NonFinite));
+        }
+    }
+    for (p95_px, peak_px) in [(-0.1, 0.1), (0.0, -0.1), (0.2, 0.1)] {
+        let a = Assessment {
+            field: Some(ResidualField { p95_px, peak_px }),
+            ..assessment
+        };
+        assert_eq!(a.validate(0.7), Err(Error::BadOptions));
+    }
+    for (p95_px, peak_px) in [(0.0, 0.0), (0.25, 0.25), (0.25, 0.50)] {
+        let a = Assessment {
+            field: Some(ResidualField { p95_px, peak_px }),
+            ..assessment
+        };
+        assert_eq!(a.validate(0.7), Ok(()));
+    }
+}
