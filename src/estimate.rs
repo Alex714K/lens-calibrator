@@ -5,11 +5,10 @@ use super::{
 
 // Accumulate QR one row at a time using Givens rotations. The right-hand
 // side travels in column n. No normal equations or large design matrix.
-#[derive(Default)]
-struct Qr([[f64; 6]; 5]);
+pub(super) struct Qr<const N: usize, const W: usize>(pub(super) [[f64; W]; N]);
 
-impl Qr {
-    fn add(&mut self, mut row: [f64; 6], n: usize) {
+impl<const N: usize, const W: usize> Qr<N, W> {
+    pub(super) fn add(&mut self, mut row: [f64; W], n: usize) {
         for (i, upper) in self.0.iter_mut().enumerate().take(n) {
             let r = upper[i].hypot(row[i]);
             if r == 0.0 {
@@ -23,8 +22,8 @@ impl Qr {
         }
     }
 
-    fn solve(&self, n: usize) -> Result<Model, Error> {
-        let mut x = [0.0; 5];
+    pub(super) fn solve(&self, n: usize) -> Result<[f64; N], Error> {
+        let mut x = [0.0; N];
         for i in (0..n).rev() {
             let row = &self.0[i];
             // Columns on the normalized disk are bounded by the intercept.
@@ -37,16 +36,11 @@ impl Qr {
                 return Err(Error::NonFinite);
             }
         }
-        Ok(Model {
-            shift: [x[0], x[1]],
-            scale: x[2],
-            cubic: x[3],
-            quintic: x[4],
-        })
+        Ok(x)
     }
 }
 
-fn median(values: &mut [f64]) -> f64 {
+pub(super) fn median(values: &mut [f64]) -> f64 {
     values.sort_unstable_by(f64::total_cmp);
     quantile(values, 0.5)
 }
@@ -69,7 +63,7 @@ fn robust_fit(points: &[&Sample], order: Order) -> Result<Model, Error> {
     let mut typical = Vec::with_capacity(TILES);
     const ITERATIONS: usize = 16;
     for iteration in 0..ITERATIONS {
-        let mut qr = Qr::default();
+        let mut qr = Qr([[0.0; 6]; 5]);
         for (s, &w) in points.iter().zip(&weights) {
             let [x, y] = s.p;
             let u = x * x + y * y;
@@ -80,7 +74,13 @@ fn robust_fit(points: &[&Sample], order: Order) -> Result<Model, Error> {
                 qr.add(row, n);
             }
         }
-        let m = qr.solve(n)?;
+        let [tx, ty, scale, cubic, quintic] = qr.solve(n)?;
+        let m = Model {
+            shift: [tx, ty],
+            scale,
+            cubic,
+            quintic,
+        };
         if iteration + 1 == ITERATIONS {
             return Ok(m);
         }
@@ -162,8 +162,8 @@ fn trial(
     };
     let checked = invertible.and_then(|()| {
         let a = assess(full, data, radius, o.tolerance_px)?;
-        a.validate(o.min_consensus)?;
-        cv.validate(o.min_consensus)?;
+        a.validate_support(o.min_consensus)?;
+        cv.validate_support(o.min_consensus)?;
         if !consistent {
             return Err(Error::Degenerate);
         }
@@ -251,7 +251,9 @@ pub fn fit(g: Geometry, pairs: &[Pair], o: Options) -> Result<Fit, Error> {
         }
         trials.push(next);
     }
-    let (order, model, assessment) = selected?;
+    let (order, model, mut assessment) = selected?;
+    assessment.field = super::diagnostic::measure(g, &data, model)?;
+    assessment.validate(o.min_consensus)?;
     Ok(Fit {
         model,
         order,

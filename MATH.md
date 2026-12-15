@@ -260,3 +260,102 @@ extreme inputs, with no claim about consumer support at their endpoints.
 The record has a synthetic mount and body,
 one focal length and no automatic camera association. Keep the snapshot
 to reproduce the framing. Use an isolated database for consumer tests.
+
+## Applicability of the selected or frozen map (0.1.2)
+
+### Why a vector field
+
+Write e = q − q̂ after the **entire** mapping above, including translation.
+At nonzero radius the signed components are
+
+    radial = (x e_x + y e_y)/r
+    transverse = (x e_y − y e_x)/r
+
+Their squared sum equals ||e||². The direction is undefined at the origin
+and sensitive to errors in the centre nearby. An error parallel to p can
+also depend on azimuth. For example p/(1 + d·p) − p has zero transverse
+component but a direction-dependent radial gain. A transverse threshold
+alone would miss it. Cartesian residuals use both components even at r = 0.
+
+A general linear residual A p can be decomposed into an isotropic part,
+rotation, axis imbalance and symmetric shear. Together they span both
+single-axis shears. Subtracting the fitted radial model first prevents
+legitimate curvature from masquerading as an affine deviation. Keep a
+constant term because the fitted shift can absorb a mean displacement.
+An affine comparison alone misses even errors on symmetric grids. In
+particular the first-order projective term −p(d·p) is quadratic. Purely
+local tile medians can be noisy or undefined in sparse areas and provide
+no prediction at a missing corner. Instead project the **signed** errors
+onto a small smooth field, balancing spatial density during the solve.
+
+### Derivation of the basis
+
+For component j and v = p_j use the row below with u = x² + y².
+
+    1, x, y, x², xy, y², u(u + 4v²)/5, 4uxy/5, vu, vu²
+
+The first six entries span all affine and quadratic terms. These include
+u c + 2p(p·c), a tangential-shaped field, for any two-vector c. To see
+why a displaced centre can give similar evidence, differentiate
+F_k(p) = p u^k along c. For a small displacement,
+
+    F_k(p − c) − F_k(p) = −u^k c − 2k u^(k−1) p(p·c) + O(||c||²).
+
+For k = 1 the leading term is quadratic. For k = 2 the two fourth-degree
+entries give its component along axis j up to a factor of five, keeping
+the columns bounded on the unit disk. The last two entries and the
+affine terms span the exact difference of any two centred maps in this
+package. A frozen model can have the wrong radial shape even when its
+axes align. The [development record](docs/applicability.md) explains the
+misses that justified each extension.
+
+Each component has its own coefficients. This relaxes cross-axis
+constraints and permits two small solves with the existing incremental
+QR routine. The field is a diagnostic projection only. No coefficient
+enters Model, order selection, snapshot or XML. Similar fields can arise
+from unrelated causes. No inference of physical origin follows.
+
+### Robust projection and decision
+
+1. Retain the existing coverage, consensus, rank, fold and selection
+   checks. Only inspect the selected map after selection. For evaluate,
+   keep the supplied map fixed. A small holdout still returns residuals.
+2. Start with zero field. Four times, compute the norm of each remaining
+   vector e − field(p) in normalized source units. Use the same median
+   of tile medians, Cauchy width, tile counts, joint row weight and QR
+   rank threshold as in radial fitting. Solve for the entire field against
+   the original e with the new weights. Starting at zero downweights
+   isolated mismatches immediately. Four updates bound cost for a
+   diagnostic pass without a convergence guarantee. The 32-pair floor
+   reuses the fit minimum, giving more than three observations per column
+   per axis. It counts observations, not independent locations. Missing
+   support or rank gives no field. For example data on two diagonals can
+   satisfy quadrant counts while x² and y² remain proportional.
+3. Evaluate the vector norm times R_src on 33 × 33 equally spaced output
+   positions from pixel centre to pixel centre, including the frame centre
+   and corners. This fixed odd grid samples smooth trends at modest cost
+   independently of match density. Take nearest rank ceil(.95 N) and the
+   largest value. This differs from the interpolated raw residual quantile.
+   Reject if either exceeds 0.25 or 0.50 source pixels respectively.
+   The limits are the synthetic accuracy budget applied to the estimated
+   systematic field. Changing point tolerance does not rescale them.
+
+A random zero-centred error tends to cancel across positions. A dense bad
+patch has limited base weight, yet can still defeat the earlier sector
+consensus or tail checks. A global trend can persist even when every point
+passes consensus. Inadequate support and numerical failure are distinct
+from a detected systematic discrepancy. Complexity after selection is
+linear in observations apart from the per-tile median sorts, with linear
+temporary storage and fixed-size grid and triangular systems.
+
+### Interpretation and blind spots
+
+The estimated field is conditional on the matched points. Its norm is
+neither a confidence interval nor an upper bound on true mapping error.
+The grid can miss extrema. Weak signals, high or correlated noise,
+unobserved regions, ill-conditioned layouts and coherent outliers can
+mislead this screen. For example a horizontal error proportional to
+y³ − a y can change sign across rows and have little projection on y.
+The x equation has no independent y³ column. Localized damage can also
+escape both screens. Even a passing result needs independent verification.
+Real-lens performance and physical causality remain untested.

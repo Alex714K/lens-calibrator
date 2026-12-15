@@ -44,6 +44,10 @@ fn variant(
     fs::create_dir_all(&dir)?;
     fs::write(dir.join("main.rs"), lib)?;
     fs::write(dir.join("estimate.rs"), solver)?;
+    fs::write(
+        dir.join("diagnostic.rs"),
+        include_str!("../../src/diagnostic.rs"),
+    )?;
     fs::write(dir.join("cases.rs"), include_str!("cases.rs"))?;
     let exe = dir.join(format!("probe{}", env::consts::EXE_SUFFIX));
     if !Command::new("rustc")

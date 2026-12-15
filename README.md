@@ -4,7 +4,7 @@ Lens Calibrator estimates radial lens distortion from corresponding points in a 
 
 ## Run the synthetic demo
 
-Use stable Rust with edition 2024 support. Version 0.1.1 needs no extra crates, images or host application. Run from the package root.
+Use stable Rust with edition 2024 support. Version 0.1.2 needs no extra crates, images or host application. Run from the package root.
 
 ```sh
 cargo test
@@ -18,7 +18,7 @@ Open the generated SVGs in `target/demo/`. Run `cargo run --example demo -- --ch
 | File | What it shows |
 | --- | --- |
 | `grid.svg` | The reference grid, the forward-distorted grid, and the grid corrected by inverting the fitted model. All panels use the same pixel scale. |
-| `residuals.svg` | Error vectors on held-out control points, with median and P95 residuals for the whole frame and outer points. |
+| `residuals.svg` | The same frozen fit on clean controls and on controls with added horizontal shear, with separate vector scales and systematic error estimates. |
 | `coefficients.svg` | Known and fitted coefficients for registration-only, barrel, pincushion, two-coefficient, and noisy examples. |
 
 An independent forward generator makes the correspondences with known coefficients. The demo fits one point grid and evaluates on a staggered, noise-free grid. In the noisy scenario, the training CSV has 14 artificial outliers among 320 pairs. The console reports the selected order, true and fitted parameters, and held-out error in source pixels. The centre-only scenario exercises rejection for insufficient coverage. These synthetic results characterize the example inputs.
@@ -35,7 +35,9 @@ At 960 × 640 the generator uses a cubic coefficient of −0.32 and a quintic co
 
 The cubic improves the median but has a larger outer P95 than registration. The quintic improves both. Its final fit estimates −0.320114 and 0.220058. On 285 **separate clean points**, the median is 0.0251 px and P95 is 0.0303 px. Only 16 of those points are in the outer region. This last check measures recovery of the known mapping without measurement noise in the control points.
 
-![Residual vectors on 285 independent points with separate outer statistics](docs/demo/residuals.svg)
+Both panels below have 285/285 matches within 1 px. With the same frozen map, the estimated systematic P95 rises from 0.0343 px to 0.6908 px under shear. The second check fails.
+
+![Residual vectors on 285 independent controls before and after adding shear](docs/demo/residuals.svg)
 
 ![Known and recovered scale, radial coefficients and translations for five scenarios](docs/demo/coefficients.svg)
 
@@ -45,7 +47,13 @@ Run `cargo run --release --locked --example sweep`. The example checks 108 fits 
 
 The Rust run recovered all 108 orders. It repeats the design of an earlier Python CLI check using a different deterministic noise stream and the library API. The two runs have different residuals. This exercise covers three fixed signals, uniform noise and periodic mismatches. It measures recovery within the assumed model family. Weak signals, correlated errors and missing coverage have separate tests in `cargo test`.
 
-The separate [parameter study](docs/validation.md) compares 16 settings and reports a reserved synthetic control. Of 900 nominal trials, 898 passed with the correct order and two were refused. Under horizontal shear, all 44 accepted maps out of 60 trials exceeded the accuracy budget. Verify the aligned-axis assumption independently.
+The 0.1.1 [parameter study](docs/validation.md) compares 16 settings and reports a reserved synthetic control. Of 900 nominal trials, 898 passed with the correct order and two were refused. Under horizontal shear, all 44 accepted maps out of 60 trials exceeded the accuracy budget. Verify the aligned-axis assumption independently.
+
+## What changed in 0.1.2
+
+The additional [applicability screen](MATH.md#applicability-of-the-selected-or-frozen-map-012) estimates a smooth vector field from residuals of the selected or frozen map. It checks the field against a synthetic budget of 0.25 px at P95 and 0.50 px at the peak. The finite polynomial basis can miss even substantial departures outside its span. Detection of arbitrary nonradial deformations is unverified. A passing result also leaves accuracy between observations unverified.
+
+On [888 new paired synthetic trials](docs/applicability.md), 0.1.2 retained all 421 in-budget acceptances and refused all 180 over-budget acceptances from 0.1.1. All 192 weak departures passed. **Both versions missed the original nominal refusal target of at most 5% with clustered outliers.** Including those rows, 0.1.2 refused 35/264 nominal trials (13.26%). The earlier 900 nominal cases still had two refusals. The elevated-noise regression refused five previously accepted maps that were within budget.
 
 ## Command line
 
@@ -57,6 +65,8 @@ cargo run -- check target/demo/control.csv 960x640 --model target/demo/fitted.mo
 ```
 
 The `fit` command compares model orders by holding out complete spatial tiles. It returns the selected order's full training fit and reports residuals and outer-sector coverage. `check` applies a saved model to independent point pairs without refitting. The CLI requires new paths for model and XML outputs. They are written separately, so a snapshot can remain if a subsequent XML write fails.
+
+To see the deliberate failure, run `cargo run -- check target/demo/shear.csv 960x640 --model target/demo/fitted.model`. Both commands exit unsuccessfully on a failed screen. A failed fit writes neither snapshot nor XML. The diagnostic limits are independent of `--tolerance`. No override bypasses the screen.
 
 The CSV header starts with `x_out,y_out,x_src,y_src`. Coordinates are zero-based pixel centres, with `(0,0)` at top left and fractional coordinates allowed. The positional `WxH` describes the reference image. Add `--source-size WxH` if the source has other dimensions. A frozen model can be evaluated at different image sizes when each aspect ratio is preserved. `--tolerance PX` sets the inlier threshold in source pixels. Use `--max-order 0|1|2` to limit candidate models and `--min-gain PX` to set the minimum improvement in source pixels for choosing a higher order.
 
@@ -70,7 +80,7 @@ With `fit`, `--output XML --focal MM --crop FACTOR` requests an experimental Len
 | `1` / `Cubic` | Registration plus the term proportional to radius cubed |
 | `2` / `Quintic` | Cubic plus the term proportional to radius to the fifth power |
 
-Pass `Geometry`, a slice of `Pair` values, and `Options` to `lens_calibrator::fit`. The result includes the selected `Order`, the `Model`, cross-validation results, and diagnostics on the training data. `Model::map` projects an output pixel into the source. `evaluate` measures a frozen model using independently supplied pairs. `Assessment::validate` checks coverage and consensus. See the [example source](examples/demo/main.rs) for a complete call sequence.
+Pass `Geometry`, a slice of `Pair` values, and `Options` to `lens_calibrator::fit`. The result includes the selected `Order`, the `Model`, cross-validation results, and diagnostics on the training data. `Model::map` projects an output pixel into the source. `evaluate` measures a frozen model using independently supplied pairs. `Assessment::validate` checks coverage, consensus and the residual field. See the [example source](examples/demo/main.rs) for a complete call sequence.
 
 ```rust
 use lens_calibrator::{Error, Geometry, Model, Options, Pair, evaluate, fit};
@@ -84,11 +94,22 @@ fn calibrate(g: Geometry, train: &[Pair], control: &[Pair]) -> Result<Model, Err
 }
 ```
 
+### API compatibility
+
+The signatures of `fit`, `evaluate` and `validate`, the radial model, options and snapshot format are unchanged. The acceptance policy is stricter.
+
+- A successful fit or validation passes the screen on these data. Inspect `Assessment::field` for the estimated P95 and peak. Calling `evaluate` alone returns measurements even on small holdouts. Call `validate` to make a decision.
+- `Error::ModelMismatch(ResidualField)` reports the estimated systematic error that exceeded at least one limit. The CLI prints both estimates and limits.
+- `Error::Inconclusive` means insufficient pairs or a singular diagnostic design after the support checks. The existing errors for missing coverage, insufficient matches, rank loss and failed consensus retain their own reasons. None establishes the cause of the failure.
+- Downstream exhaustive matches and `Assessment` literals need updating. The floating-point payload retains `PartialEq` on `Error` and removes `Eq`. The CLI adds field statistics and an applicability line on success.
+
 The [library](src/lib.rs) defines the pixel geometry, radial mapping, and assessment. The [estimator](src/estimate.rs) handles robust fitting and spatial model selection. The [CLI](src/main.rs) handles input, model snapshots, reports, and [XML export](src/xml.rs). [MATH.md](MATH.md) describes the normalization, fit, and validation rules.
 
 ## Scope and status
 
 The experiment starts from matched coordinates and assumes a centred radial model with a global translation and uniform scale. Establish correspondences before fitting, and use independent matches with spatial coverage up to the image edges when assessing a result. The current model excludes tangential distortion, perspective, and fisheye projection. Accuracy across real lenses, focal lengths and crop modes remains unverified. XML export is experimental and should be checked independently before use in a host application.
+
+The applicability of Craft clean-room §2.3 to camera-derived JPEG measurements remains open. This version uses synthetic inputs only.
 
 ## License
 

@@ -1,5 +1,6 @@
 //! Estimate an output-to-source sampling map from matched pixel centres.
 //! All lengths in a model are normalized by the corresponding half diagonal.
+mod diagnostic;
 mod estimate;
 pub use estimate::fit;
 
@@ -168,8 +169,18 @@ impl Coverage {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ResidualField {
+    /// Estimated systematic displacement on a uniform output grid, in source pixels.
+    pub p95_px: f64,
+    pub peak_px: f64,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Assessment {
+    /// None for insufficient spatial support or a singular diagnostic design.
+    /// This statistic alone does not establish applicability. Use validate.
+    pub field: Option<ResidualField>,
     pub errors: Residuals,
     /// All matches at normalized output radius >= 0.75, including outliers.
     pub periphery: Option<Residuals>,
@@ -186,8 +197,23 @@ impl Residuals {
 }
 
 impl Assessment {
-    /// A dense centre must not hide an inconsistent periphery.
+    /// Require coverage, consensus and a small coherent residual field.
     pub fn validate(self, min_consensus: f64) -> Result<(), Error> {
+        self.validate_support(min_consensus)?;
+        let field = self.field.ok_or(Error::Inconclusive)?;
+        if !field.p95_px.is_finite() || !field.peak_px.is_finite() {
+            return Err(Error::NonFinite);
+        }
+        if field.p95_px < 0.0 || field.peak_px < field.p95_px {
+            return Err(Error::BadOptions);
+        }
+        if field.p95_px > 0.25 || field.peak_px > 0.50 {
+            return Err(Error::ModelMismatch(field));
+        }
+        Ok(())
+    }
+
+    fn validate_support(self, min_consensus: f64) -> Result<(), Error> {
         if !(min_consensus > 0.5 && min_consensus <= 1.0) {
             return Err(Error::BadOptions);
         }
@@ -227,8 +253,10 @@ pub struct Fit {
     pub assessment: Assessment,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Error {
+    Inconclusive,
+    ModelMismatch(ResidualField),
     BadGeometry,
     BadOptions,
     BadPoint,
@@ -243,8 +271,10 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Inconclusive => "inconclusive: insufficient independent support for the residual field",
+            Self::ModelMismatch(field) => return write!(f, "not applicable: systematic residual P95 {:.6} px (limit 0.25), peak {:.6} px (limit 0.50)", field.p95_px, field.peak_px),
             Self::BadGeometry => "both axes must be at least two pixels",
-            Self::BadOptions => "invalid error threshold, gain or consensus fraction",
+            Self::BadOptions => "invalid error threshold, gain, consensus fraction or residual field",
             Self::BadPoint => "point is non-finite or outside the declared pixel-centre grid",
             Self::Insufficient => "insufficient matches or independent spatial folds",
             Self::Coverage => "insufficient central, corner, peripheral sector or tile support",
@@ -394,6 +424,7 @@ fn summarize(data: &[Sample], e: Vec<f64>, tolerance: f64) -> Result<Assessment,
         }
     }
     Ok(Assessment {
+        field: None,
         sectors,
         periphery: (!outer.is_empty())
             .then(|| stats(outer, tolerance))
@@ -420,5 +451,10 @@ pub fn evaluate(
     m: Model,
     tolerance_px: f64,
 ) -> Result<Assessment, Error> {
-    assess(m, &samples(g, pairs)?, g.source.radius(), tolerance_px)
+    let data = samples(g, pairs)?;
+    let mut assessment = assess(m, &data, g.source.radius(), tolerance_px)?;
+    if assessment.coverage.sufficient() {
+        assessment.field = diagnostic::measure(g, &data, m)?;
+    }
+    Ok(assessment)
 }

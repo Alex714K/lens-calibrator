@@ -126,20 +126,8 @@ pub(super) fn grids(truth: Truth, model: Model) -> DemoResult<String> {
     Ok(close(svg))
 }
 
-pub(super) fn residuals(
-    pairs: &[Pair],
-    model: Model,
-    assessment: Assessment,
-) -> DemoResult<String> {
-    const UNITS_PER_PIXEL: f64 = 780.0;
+fn vectors(pairs: &[Pair], model: Model, units: f64) -> DemoResult<String> {
     const MAX_LENGTH: f64 = 22.0;
-    let legend_length = UNITS_PER_PIXEL * 0.01;
-    let mut svg = document(
-        920,
-        505,
-        "Residuals on held-out points",
-        "The frozen model came from noisy matches. These clean control coordinates were excluded from fitting.",
-    )?;
     let mut content = String::new();
     for pair in pairs {
         let [x, y] = pair.output;
@@ -147,7 +135,7 @@ pub(super) fn residuals(
         let dx = prediction[0] - pair.source[0];
         let dy = prediction[1] - pair.source[1];
         let magnitude = dx.hypot(dy);
-        let scale = UNITS_PER_PIXEL.min(MAX_LENGTH / magnitude);
+        let scale = units.min(MAX_LENGTH / magnitude);
         let cx = 37.0 + x * 0.51;
         let cy = 107.0 + y * 0.51;
         let vx = cx + dx * scale;
@@ -159,28 +147,70 @@ pub(super) fn residuals(
             r#"<path d="M{cx:.3},{cy:.3}L{vx:.3},{vy:.3}" stroke="{colour}" stroke-opacity=".68" stroke-width="1.3"/><circle cx="{cx:.3}" cy="{cy:.3}" r="1.5" fill="{colour}"/>"#
         )?;
     }
-    let edge = assessment.periphery.ok_or("no outer control points")?;
-    let all = assessment.errors;
-    writeln!(
-        svg,
-        r##"<rect x="36" y="106" width="491" height="328" rx="6" fill="#fff" stroke="#d6e0ee"/>
+    Ok(content)
+}
+
+pub(super) fn residuals(
+    pairs: &[Pair],
+    shear: &[Pair],
+    model: Model,
+    assessment: Assessment,
+    changed: Assessment,
+) -> DemoResult<String> {
+    let mut svg = document(
+        920,
+        905,
+        "Can the frozen radial map explain both fields?",
+        "Same 285 control points and fitted map. Vectors show prediction minus truth. Each panel has its own scale.",
+    )?;
+    for (offset, points, a, title, status, units, step, ink) in [
+        (
+            0,
+            pairs,
+            assessment,
+            "Radial control",
+            "Applicable",
+            780.0,
+            0.01,
+            TEAL,
+        ),
+        (
+            380,
+            shear,
+            changed,
+            "Added horizontal shear",
+            "Not applicable",
+            32.0,
+            0.5,
+            ORANGE,
+        ),
+    ] {
+        let content = vectors(points, model, units)?;
+        let field = a.field.ok_or("missing diagnostic")?;
+        let legend = units * step;
+        writeln!(
+            svg,
+            r##"<g transform="translate(0,{offset})">
+<rect x="36" y="106" width="491" height="328" rx="6" fill="#fff" stroke="#d6e0ee"/>
 {content}
 <rect x="554" y="106" width="330" height="328" rx="12" fill="#fff" stroke="#d6e0ee"/>
-<g transform="translate(576,137)">
-<text font-size="16" font-weight="700">Source-pixel error</text>
-<text y="36" font-size="13" fill="{MUTED}">All control points · n = {}</text>
-<text y="59" font-size="15" font-weight="600">Median {:.4} px · P95 {:.4} px</text>
-<path d="M0 79H285" stroke="#d6e0ee"/>
-<text y="106" font-size="13" fill="{ORANGE}">Outer points · n = {} · radius ≥ 0.75</text>
-<text y="129" font-size="15" font-weight="600">Median {:.4} px · P95 {:.4} px</text>
-<path d="M0 149H285" stroke="#d6e0ee"/>
-<circle cx="4" cy="177" r="3" fill="{BLUE}"/><text x="15" y="181" font-size="13">Inner control point</text>
-<circle cx="4" cy="203" r="3" fill="{ORANGE}"/><text x="15" y="207" font-size="13">Outer control point</text>
-<path d="M1 232h{legend_length}" stroke="{INK}" stroke-width="1.5"/><text x="15" y="236" font-size="13">0.01 px residual at display scale</text>
-<text y="263" font-size="12" fill="{MUTED}">Vector lengths capped at {MAX_LENGTH} SVG units.</text>
-</g>
-<text x="36" y="463" font-size="13" fill="{MUTED}">Vectors show prediction minus truth in the source image. Dots are anchored at the output coordinates.</text>"##,
-        all.count, all.median_px, all.p95_px, edge.count, edge.median_px, edge.p95_px,
+<g transform="translate(576,142)">
+<text font-size="17" font-weight="600">{title}</text>
+<text y="36" font-size="22" font-weight="700" fill="{ink}">{status}</text>
+<text y="70" font-size="14">Within 1 px: {} / {}</text>
+<path d="M0 91H285" stroke="#d6e0ee"/>
+<text y="122" font-size="14" fill="{MUTED}">Estimated systematic error (px)</text>
+<text y="152" font-size="16">P95  {:.4}   /   limit 0.25</text>
+<text y="180" font-size="16">Peak  {:.4}   /   limit 0.50</text>
+<path d="M0 204H285" stroke="#d6e0ee"/>
+<path d="M1 239h{legend}" stroke="{INK}" stroke-width="1.5"/><text x="26" y="244" font-size="14">{step} px at display scale</text>
+</g></g>"##,
+            a.errors.inliers, a.errors.count, field.p95_px, field.peak_px
+        )?;
+    }
+    writeln!(
+        svg,
+        r#"<text x="36" y="858" font-size="14" fill="{MUTED}">Dots mark output positions. Orange marks the periphery (radius ≥ 0.75). Vector lengths are capped at 22 SVG units.</text>"#
     )?;
     Ok(close(svg))
 }

@@ -233,9 +233,24 @@ fn run() -> DemoResult<()> {
                 directory.join("grid.svg"),
                 svg::grids(case.truth, result.model)?,
             )?;
+            let mut shear = control.clone();
+            for pair in &mut shear {
+                pair.source[0] += 0.7 * (pair.output[1] - CENTER[1]) / CENTER[1];
+            }
+            let changed = evaluate(GEOMETRY, &shear, result.model, options.tolerance_px)?;
+            outcome.control.validate(options.min_consensus)?;
+            let Err(reason @ Error::ModelMismatch(_)) = changed.validate(options.min_consensus)
+            else {
+                return Err("expected systematic residual rejection".into());
+            };
+            println!(
+                "  radial control applicable {:?} | shear {reason}",
+                outcome.control.field
+            );
+            csv(&directory.join("shear.csv"), &shear)?;
             fs::write(
                 directory.join("residuals.svg"),
-                svg::residuals(&control, result.model, outcome.control)?,
+                svg::residuals(&control, &shear, result.model, outcome.control, changed)?,
             )?;
         }
         outcomes.push(outcome);
