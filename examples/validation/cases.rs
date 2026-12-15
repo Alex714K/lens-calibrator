@@ -251,7 +251,12 @@ impl Stats {
             Ok(f) => f,
             Err(e) => {
                 self.refused += 1;
-                writeln!(log, "{e:?},,")?;
+                // Keep the outcome column scalar even for errors carrying field metrics.
+                if matches!(e, lens_calibrator::Error::ModelMismatch(_)) {
+                    writeln!(log, "ModelMismatch,,")?;
+                } else {
+                    writeln!(log, "{e:?},,")?;
+                }
                 return Ok(());
             }
         };
