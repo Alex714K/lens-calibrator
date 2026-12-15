@@ -24,7 +24,7 @@ with no other change in decisions. This case is now a development regression
 test. To reproduce the first projection, zero the final two basis entries
 and solve only the leading six columns with the RHS in column six.
 
-**Locked choice** at 8d3d852. Use all eight terms per axis, zero start,
+**Initial choice** at 8d3d852, superseded below before control. Use all eight terms per axis, zero start,
 four tile-balanced Cauchy iterations, existing QR rank guard, at least 32
 observations, 33 × 33 rectangular grid including corners, nearest-rank P95
 at most 0.25 and peak at most 0.50 source pixels. Keep the earlier model
@@ -32,3 +32,20 @@ selection and consensus rules, including local refusals. No changes based
 on the published study I control or the new reserved sample. Report all
 missed targets even if shared with the baseline. The registered targets are
 empirical rates within each row, without confidence guarantees.
+
+### Final lock after independent review, still before control
+
+A reviewer constructed a wrong frozen quintic on a 1000 × 1000 square.
+A 0.9 px quintic contribution at unit radius passed the eight-term screen
+by symmetry and satisfied point consensus. The new regression reproduced
+that failure. Add the two odd radial columns per axis to cover the exact
+difference of any two supported maps. Apply the same screen to fit and
+frozen evaluation. The original competing-tail selection test now correctly
+refuses the full-amplitude pattern (estimated P95 .468, peak .842 px).
+It also checks the original order and both error ratios at quarter amplitude.
+
+**Final configuration** uses ten columns per axis. Everything else in the
+initial choice stays fixed. All 296 development decisions match the
+eight-column version. No control cases were run before this amendment.
+The additional example test is compiled only for tests, so the same runner
+builds with the old library via cargo run.

@@ -98,15 +98,24 @@ fn a_better_median_cannot_override_a_worse_peripheral_tail() -> Result<(), Error
             );
         }
     }
-    let f = fit(
-        G,
-        &train,
-        Options {
-            max_order: Order::Cubic,
-            tolerance_px: 3.0,
-            ..Options::default()
-        },
-    )?;
+    let options = Options {
+        max_order: Order::Cubic,
+        tolerance_px: 3.0,
+        ..Options::default()
+    };
+    // At full amplitude even the preferred registration has a large spatial bias.
+    assert!(matches!(
+        fit(G, &train, options),
+        Err(Error::ModelMismatch(_))
+    ));
+    // Retain the order-selection check at one quarter of the same displacement.
+    for p in &mut train {
+        let reference = pair(G, BASE, p.output[0], p.output[1]);
+        for (v, r) in p.source.iter_mut().zip(reference.source) {
+            *v = r + (*v - r) / 4.0;
+        }
+    }
+    let f = fit(G, &train, options)?;
     let [r, c] = f.candidates.as_slice() else {
         return Err(Error::Insufficient);
     };
@@ -258,5 +267,41 @@ fn two_diagonals_leave_the_quadratic_field_undetermined() -> Result<(), Error> {
         fit(G, &data, Options::default()),
         Err(Error::Inconclusive)
     ));
+    Ok(())
+}
+
+#[test]
+fn a_wrong_frozen_quintic_can_hide_under_point_tolerance() -> Result<(), Error> {
+    let size = super::Size {
+        width: 1000,
+        height: 1000,
+    };
+    let g = super::Geometry {
+        output: size,
+        source: size,
+    };
+    let m = Model {
+        scale: 0.95,
+        shift: [0.0; 2],
+        ..BASE
+    };
+    let truth = Model {
+        quintic: 0.9 / size.radius(),
+        ..m
+    };
+    let mut points = Vec::new();
+    for j in 0..16 {
+        for i in 0..24 {
+            points.push(pair(
+                g,
+                truth,
+                (f64::from(i) + 0.5) * 1000.0 / 24.0 - 0.5,
+                (f64::from(j) + 0.5) * 1000.0 / 16.0 - 0.5,
+            ));
+        }
+    }
+    let a = evaluate(g, &points, m, 1.0)?;
+    assert_eq!(a.errors.inliers, points.len());
+    assert!(matches!(a.validate(0.7), Err(Error::ModelMismatch(_))));
     Ok(())
 }

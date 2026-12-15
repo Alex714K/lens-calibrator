@@ -4,8 +4,8 @@ use super::{
     estimate::{Qr, median},
 };
 
-// The last two terms span first-order centre drift of a quintic.
-fn basis([x, y]: [f64; 2], axis: usize) -> [f64; 8] {
+// The fourth-degree terms span first-order centre drift of a quintic.
+fn basis([x, y]: [f64; 2], axis: usize) -> [f64; 10] {
     let u = x * x + y * y;
     let v = [x, y][axis];
     [
@@ -17,10 +17,12 @@ fn basis([x, y]: [f64; 2], axis: usize) -> [f64; 8] {
         y * y,
         u * (u + 4.0 * v * v) / 5.0,
         4.0 * u * x * y / 5.0,
+        v * u,
+        v * u * u,
     ]
 }
 
-fn predict(coeff: &[[f64; 8]; 2], p: [f64; 2]) -> [f64; 2] {
+fn predict(coeff: &[[f64; 10]; 2], p: [f64; 2]) -> [f64; 2] {
     std::array::from_fn(|axis| {
         coeff[axis]
             .iter()
@@ -48,7 +50,7 @@ pub(super) fn measure(
         })
         .collect();
     // Start at zero to suppress isolated mismatches before the first solve.
-    let mut coeff = [[0.0; 8]; 2];
+    let mut coeff = [[0.0; 10]; 2];
     let mut tiles = counts.map(Vec::with_capacity);
     let mut distances = vec![0.0; data.len()];
     for _ in 0..4 {
@@ -67,18 +69,18 @@ pub(super) fn measure(
             })
             .collect();
         let width = (2.0 * median(&mut scales)).max(1e-12);
-        let mut systems = [Qr([[0.0; 9]; 8]), Qr([[0.0; 9]; 8])];
+        let mut systems = [Qr([[0.0; 11]; 10]), Qr([[0.0; 11]; 10])];
         for ((s, e), d) in data.iter().zip(&residuals).zip(&distances) {
             let w = width / width.hypot(*d) / (counts[s.tile] as f64).sqrt();
             for (axis, (qr, &v)) in systems.iter_mut().zip(e).enumerate() {
-                let mut row = [0.0; 9];
-                row[..8].copy_from_slice(&basis(s.p, axis).map(|v| v * w));
-                row[8] = w * v;
-                qr.add(row, 8);
+                let mut row = [0.0; 11];
+                row[..10].copy_from_slice(&basis(s.p, axis).map(|v| v * w));
+                row[10] = w * v;
+                qr.add(row, 10);
             }
         }
         for (c, qr) in coeff.iter_mut().zip(systems) {
-            match qr.solve(8) {
+            match qr.solve(10) {
                 Ok(v) => *c = v,
                 Err(Error::Degenerate) => return Ok(None),
                 Err(e) => return Err(e),

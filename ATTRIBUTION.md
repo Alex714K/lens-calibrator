@@ -67,3 +67,9 @@ coordinate transformations and a 64-bit xor-shift recurrence with shifts
 13, 7 and 17. All seeds, ranges and case mixtures were specified for this
 synthetic experiment. No external implementation, camera data or assets
 were used.
+
+The independent review supplied an analytic 1000 × 1000 frozen-model
+counterexample with a 0.9 px unit-radius quintic term. The competing-tail
+test also scales its synthetic displacements by one quarter. The displaced
+centre regression uses study II development replica 3. These additions
+and the updated residual panels have the same project authorship and licence.
