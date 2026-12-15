@@ -51,9 +51,9 @@ The 0.1.1 [parameter study](docs/validation.md) compares 16 settings and reports
 
 ## What changed in 0.1.2
 
-The additional [applicability screen](MATH.md#applicability-of-the-selected-or-frozen-map-012) estimates a smooth vector field from residuals of the selected or frozen map. It checks the field against a synthetic budget of 0.25 px at P95 and 0.50 px at the peak. It cannot identify a physical cause, correct extra distortions or guarantee accuracy between observations.
+The additional [applicability screen](MATH.md#applicability-of-the-selected-or-frozen-map-012) estimates a smooth vector field from residuals of the selected or frozen map. It checks the field against a synthetic budget of 0.25 px at P95 and 0.50 px at the peak. The finite polynomial basis can miss even substantial departures outside its span. Detection of arbitrary nonradial deformations is unverified. A passing result also leaves accuracy between observations unverified.
 
-On [888 new paired synthetic trials](docs/applicability.md), 0.1.2 retained all 421 in-budget acceptances and refused all 180 over-budget acceptances from 0.1.1. All 192 weak departures passed. **Both versions missed the nominal refusal target with clustered outliers.** Including those rows, 0.1.2 refused 35/264 nominal trials (13.26%). The earlier 900 nominal cases still had two refusals. The elevated-noise regression had five additional refusals.
+On [888 new paired synthetic trials](docs/applicability.md), 0.1.2 retained all 421 in-budget acceptances and refused all 180 over-budget acceptances from 0.1.1. All 192 weak departures passed. **Both versions missed the original nominal refusal target of at most 5% with clustered outliers.** Including those rows, 0.1.2 refused 35/264 nominal trials (13.26%). The earlier 900 nominal cases still had two refusals. The elevated-noise regression refused five previously accepted maps that were within budget.
 
 ## Command line
 
@@ -108,6 +108,8 @@ The [library](src/lib.rs) defines the pixel geometry, radial mapping, and assess
 ## Scope and status
 
 The experiment starts from matched coordinates and assumes a centred radial model with a global translation and uniform scale. Establish correspondences before fitting, and use independent matches with spatial coverage up to the image edges when assessing a result. The current model excludes tangential distortion, perspective, and fisheye projection. Accuracy across real lenses, focal lengths and crop modes remains unverified. XML export is experimental and should be checked independently before use in a host application.
+
+The applicability of Craft clean-room §2.3 to camera-derived JPEG measurements remains open. This version uses synthetic inputs only.
 
 ## License
 

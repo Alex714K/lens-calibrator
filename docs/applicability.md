@@ -149,6 +149,22 @@ and all 15 label-mask outcomes stayed unchanged. Elevated noise and
 outliers increased refusals from 14 to 19 of 60, losing five in-budget
 maps. This known set was used only for regression after selection.
 
+## Experimental release scope
+
+The original nominal refusal limit of 5% remains unmet in the two cluster
+rows. Version 0.1.2 is accepted for experimental release with that
+limitation and the five additional in-budget refusals in the elevated-noise
+regression. Further work on clustered outliers is deferred.
+
+The diagnostic can miss spatial errors with little projection onto its
+finite polynomial basis. The study provides no universal detection
+guarantee for nonradial deformations. Accuracy on real lenses remains
+unverified. The applicability of Craft clean-room §2.3 to camera-derived
+JPEG measurements remains open. All trials here use synthetic data.
+
+The acceptance policy and public API compatibility changes are documented
+in the [README](../README.md#api-compatibility).
+
 ## Cost
 
 Summed fit times on the 888 cases were 13.976 s and 13.853 s, respectively.
