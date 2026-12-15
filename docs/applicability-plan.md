@@ -1,0 +1,64 @@
+# Synthetic applicability validation
+
+Protocol frozen before method selection. Compare each candidate to commit
+`6955120` using identical generated inputs and the default fit configuration.
+The generator is original analytic geometry and deterministic pseudorandom
+sampling. It uses no captured images, previous fixtures, or fitted coefficients.
+
+## Samples and scoring
+
+- Development uses seed `0x7138cbfeedf05b19` and 8 replicas per row. The sealed
+  control uses seed `0x90aef431672cc384` and 24 replicas per row. Run control only
+  after choosing and freezing the candidate on development. Do not use control
+  failures to choose a different candidate.
+- Use 28 × 20 full-field training strata with independent uniform jitter
+  within each stratum. Cycle output sizes 1230 × 820, 1020 × 1470,
+  and 1730 × 1030. The unequal-size row uses a 1490 × 1170 source and
+  otherwise the source size equals the output size. Uniform per-axis
+  observation noise is ±0.06 px, except for the higher-noise row at ±0.24 px.
+  Uneven density adds 500 points within ±15% of the half-dimensions around
+  center. Clustered outliers add 36 points in one peripheral region covering
+  15% of each half-dimension per axis, with a common (±3.8, ∓2.6) px bias.
+  Center-only support keeps the central 28% of each half-dimension. The
+  missing-sector row omits the top-right output quadrant.
+- Cubic uses a signed dimensionless coefficient with magnitude in
+  [0.013, 0.034], quintic adds an opposite-signed coefficient with magnitude
+  in [0.009, 0.015]. Weak cubic replaces the cubic coefficient with a signed
+  corner displacement of 0.09 to 0.20 px. Registration-only rows use a zero
+  radial signal. Translation uses independently signed 3–12 px offsets.
+  Isotropic scale uses a gain in [0.91, 0.97]. Other nominal rows except
+  registration, cubic, quintic and weak radial use quintic with the same
+  translation and isotropic-scale ranges.
+- Each departure family alternates plain registration, cubic and quintic by
+  replica. Displaced center requires nonzero radial distortion and alternates
+  cubic and quintic. The mixed family combines both shears, anisotropic
+  scale, and perspective with quintic on all replicas. Alternate direction
+  with replica parity. Use a separate clean, closed 49 × 37 grid including
+  all four edges and corners to score the analytic truth and returned mapping.
+- Score the Euclidean error in source pixels. A fit is within budget when the
+  nearest-rank P95 is at most 0.25 px and the maximum is at most 0.50 px.
+  Treat a non-finite prediction as over budget. Keep outcome, P95, maximum,
+  and fit time for each case. Count model mismatch, inconclusive, and other
+  errors separately. Report total fit time and aggregate by row.
+- The out-of-family amplitudes are defined by the maximum noise-free difference
+  from the same underlying radial mapping on the truth grid. Use 0.12 px
+  (weak), 0.85 px (moderate), and 2.4 px (strong). This amplitude measures the
+  injected deformation before refitting. A radial fit can absorb part of it.
+  Classify each accepted fit using its measured truth error.
+
+## Predetermined targets
+
+| Rows | Target for each row |
+| --- | --- |
+| Registration, cubic, quintic, weak radial, translation, isotropic scale, unequal sizes, uneven density, higher noise, clustered outliers | At most 5% rejected and zero accepted over budget |
+| Center-only support, missing edge sector | 100% rejected, including existing coverage errors |
+| Horizontal shear, vertical shear, rotation, anisotropic scale, perspective, tangential distortion, displaced center, mixed affine and radial | Weak level at least 90% accepted within budget and zero accepted over budget |
+| Same out-of-family rows, moderate and strong levels | At most 5% accepted over budget per level and zero regressions from a baseline within-budget acceptance to a candidate over-budget acceptance |
+
+For moderate and strong departures, the percentage denominator includes all
+cases. A within-budget acceptance, model mismatch, and inconclusive each
+satisfy the safety criterion for an out-of-family input. Report each separately.
+Pair on the full case identifier. Count baseline over-budget accepts prevented,
+new over-budget accepts, and within-budget baseline accepts lost to rejection.
+A gate missed on development or sealed control stays visible in the report.
+Report timings for comparison without imposing a machine-dependent limit.
