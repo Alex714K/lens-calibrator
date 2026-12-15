@@ -156,3 +156,17 @@ fn main() -> ExitCode {
     eprintln!("total_fit_us={total_fit_us}");
     ExitCode::SUCCESS
 }
+
+#[test]
+fn a_shifted_quintic_can_miss_the_corner_budget_despite_small_p95() {
+    let case = cases::generate(
+        DEVELOPMENT_SEED,
+        Family::DisplacedCenter,
+        Level::Moderate,
+        3,
+    );
+    assert!(matches!(
+        fit(case.geometry, &case.training, Options::default()),
+        Err(lens_calibrator::Error::ModelMismatch(_))
+    ));
+}

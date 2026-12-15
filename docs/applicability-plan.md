@@ -70,3 +70,33 @@ Pair on the full case identifier. Count baseline over-budget accepts prevented,
 new over-budget accepts, and within-budget baseline accepts lost to rejection.
 A gate missed on development or sealed control stays visible in the report.
 Report timings for comparison without imposing a machine-dependent limit.
+
+## Running the comparison
+
+From the package directory in CMD, run the current source as follows.
+
+```cmd
+set CARGO_INCREMENTAL=0
+cargo run --release --locked --offline --quiet --example applicability -- development > target\applicability-candidate-development.csv 2> target\applicability-candidate-development-summary.txt
+```
+
+Run the same example files against a source archive of the baseline. These
+commands start in the directory containing the standalone Git repository.
+
+```cmd
+mkdir lens-calibrator\target\applicability-baseline
+git -C lens-calibrator archive --format=tar --output=target/applicability-baseline/source.tar 6955120
+tar -xf lens-calibrator\target\applicability-baseline\source.tar -C lens-calibrator\target\applicability-baseline
+mkdir lens-calibrator\target\applicability-baseline\examples\applicability
+copy lens-calibrator\examples\applicability\*.rs lens-calibrator\target\applicability-baseline\examples\applicability\
+cd lens-calibrator\target\applicability-baseline
+set CARGO_INCREMENTAL=0
+cargo run --release --locked --offline --quiet --example applicability -- development > ..\applicability-baseline-development.csv 2> ..\applicability-baseline-development-summary.txt
+```
+
+For the sealed run, replace `development` in the argument and output names
+with `control`. Join the two CSV files by `family`, `level`, and `replica`.
+Compare `status` for each pair, including all fitted results and errors.
+The per-row stderr summary grades the unpaired targets. Compare paired
+transitions separately. The runner reports fit time in microseconds, with
+model evaluation and synthetic fixture generation outside the measured interval.

@@ -243,3 +243,20 @@ fn frozen_checks_reject_invalid_or_ambiguous_model_files() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn systematic_mismatch_blocks_both_outputs_even_with_loose_consensus() -> Result<()> {
+    let dir = sandbox()?;
+    let mut points = split(G, OPT).0;
+    for p in &mut points {
+        p.source[1] += 0.6 * (p.output[0] - 1199.5) / 1200.0;
+    }
+    write_pairs(&dir.join("points.csv"), &points)?;
+    let mut args = EXPORT.to_vec();
+    args.extend(["--tolerance", "3"]);
+    let out = cli(&dir, &args)?;
+    assert!(!out.status.success());
+    assert!(String::from_utf8(out.stderr)?.contains("systematic residual"));
+    assert!(!dir.join("fixed").exists() && !dir.join("trial.xml").exists());
+    Ok(())
+}

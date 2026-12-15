@@ -103,6 +103,12 @@ fn frozen(g: Geometry, path: &str) -> Result<Model> {
 }
 
 fn report(g: Geometry, m: Model, a: Assessment) -> Result<()> {
+    if let Some(field) = a.field {
+        println!(
+            "systematic_p95_px={:.6} limit=0.25 systematic_peak_px={:.6} limit=0.50",
+            field.p95_px, field.peak_px
+        );
+    }
     let e = a.errors;
     let c = a.coverage;
     println!(
@@ -220,6 +226,7 @@ fn run() -> Result<()> {
             }
             println!("selected={:?} full_refit", f.order);
             report(g, f.model, f.assessment)?;
+            println!("applicability=applicable");
             if f.order == Order::Registration {
                 println!("No radial correction selected within the tested orders and thresholds.");
             }
@@ -248,6 +255,7 @@ fn run() -> Result<()> {
             println!("frozen (no refit)");
             report(g, m, a)?;
             a.validate(o.min_consensus)?;
+            println!("applicability=applicable");
         }
         _ => return Err(HELP.into()),
     }
